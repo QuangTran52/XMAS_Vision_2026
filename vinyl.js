@@ -1,5 +1,5 @@
 // vinyl.js - Đĩa than bật/tắt nhạc nền + thanh âm lượng. Tự chèn DOM và CSS.
-import { setEnabled, setMusic, setMusicVolume, getMusicVolume, isMusicPlaying } from './audio.js';
+import { setEnabled, setMusic, setMusicVolume, getMusicVolume, isMusicPlaying } from 'audio.js';
 
 const CSS = `
 .vinyl { position: fixed; z-index: 20; display: grid; justify-items: center; gap: 8px;
@@ -20,35 +20,35 @@ const CSS = `
 `;
 
 export function initVinyl(parent = document.body) {
-    const style = document.createElement('style');
-    style.textContent = CSS;
-    document.head.append(style);
+  const style = document.createElement('style');
+  style.textContent = CSS;
+  document.head.append(style);
 
-    const box = document.createElement('div');
-    box.className = 'vinyl';
-    box.dataset.vinyl = '';
-    box.innerHTML = `
+  const box = document.createElement('div');
+  box.className = 'vinyl';
+  box.dataset.vinyl = '';
+  box.innerHTML = `
     <button type="button" class="vinyl-disc" aria-label="Bật hoặc tắt nhạc nền"></button>
     <input type="range" min="0" max="100" aria-label="Âm lượng nhạc nền">`;
-    parent.append(box);
+  parent.append(box);
 
-    const disc = box.querySelector('button');
-    const slider = box.querySelector('input');
-    slider.value = Math.round(getMusicVolume() * 100);
+  const disc = box.querySelector('button');
+  const slider = box.querySelector('input');
+  slider.value = Math.round(getMusicVolume() * 100);
 
-    const sync = () => {
-        const playing = isMusicPlaying();
-        box.classList.toggle('playing', playing);
-        disc.setAttribute('aria-pressed', String(playing));
-    };
-    disc.addEventListener('click', () => {
-        if (isMusicPlaying()) setMusic(false);
-        else { setEnabled(true); setMusic(true); }
-        sync();
-    });
-    slider.addEventListener('input', () => setMusicVolume(slider.value / 100));
-    // không để thao tác trên đĩa lọt xuống fallback chuột/cảm ứng của cảnh
-    ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend'].forEach((n) =>
-        box.addEventListener(n, (e) => e.stopPropagation()));
-    setInterval(sync, 200);     // cập nhật khi nhạc được mở khóa / tắt từ nơi khác
+  const sync = () => {
+    const playing = isMusicPlaying();
+    box.classList.toggle('playing', playing);
+    disc.setAttribute('aria-pressed', String(playing));
+  };
+  disc.addEventListener('click', () => {
+    if (isMusicPlaying()) setMusic(false);
+    else { setEnabled(true); setMusic(true); }
+    sync();
+  });
+  slider.addEventListener('input', () => setMusicVolume(slider.value / 100));
+  // không để thao tác trên đĩa lọt xuống fallback chuột/cảm ứng của cảnh
+  ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend'].forEach((n) =>
+    box.addEventListener(n, (e) => e.stopPropagation()));
+  setInterval(sync, 200);     // cập nhật khi nhạc được mở khóa / tắt từ nơi khác
 }
