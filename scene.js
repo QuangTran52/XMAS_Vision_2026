@@ -35,6 +35,8 @@ let W = 1280, H = 720, time = 0;
 let state = 'IDLE', prevGesture = 'NONE';
 let cooldown = 0, burstLeft = 0, tickLeft = 0;
 let angle = 0, wind = 0;
+let held = null;              // món đang gắp
+let autoDone = false;
 let decorating = false;       // đồ đang tự bay lên cây
 let starT = null;             // 0..1 sao bay lên đỉnh
 let lightT = null;            // 0..LIGHT_TIME quấn đèn quanh cây
@@ -85,10 +87,15 @@ export function drainCues() {
 }
 
 // ---------- Hình học cây ----------
+let zoom = 1, zoomTo = 1, zoomFrom = 1, zoomY = 0;
+const limitZoom = (z) => Math.min(1.6, Math.max(0.8, z));
+export function zoomBy(factor) { zoomTo = limitZoom(zoomTo * factor); }
+
 function tree() {
     const top = H * 0.17, base = H * 0.77;
     const half = Math.min(W < 600 ? W * 0.27 : W * 0.30, H * 0.24);
-    return { cx: W / 2, top, base, h: base - top, half, u: Math.min(W, H) / 700 };
+    const mid = H * 0.55, at = (y) => mid + (y - mid) * zoom; // phóng quanh giữa cây
+    return { cx: W / 2, top: at(top), base: at(base), h: (base - top) * zoom, half: half * zoom, u: Math.min(W, H) / 700 * zoom };
 }
 
 function treeRadius(t, g = tree()) {
@@ -106,10 +113,58 @@ function onTree(t, theta) {
     return { x: g.cx + Math.sin(a) * treeRadius(t, g), y: g.top + g.h * t, z: Math.cos(a) };
 }
 
+// ---------- Tự gắn đồ (👌) ----------
+// Hai khay giống hệt nhau ở hai bên, sát cây: tay nào lấy bên đó, khỏi với chéo
+const TRAY = [0, 1].flatMap((right) => ['bauble', 'gift', 'stocking', 'candycane']
+    .map((type, i) => ({ type, right, i, y: 0.40 + i * 0.105 })));
+const hitR = () => Math.max(26, Math.min(H * 0.062, W * 0.09));
+const traySpot = (s) => {
+    const g = tree();
+    const x = Math.min(W * 0.32, Math.max(W * 0.13, g.cx - g.half - hitR() * 1.5));
+    return { x: s.right ? W - x : x, y: s.y * H };
+};
+const colorOf = (s) => PALETTES[s.type][s.i % PALETTES[s.type].length];
+const trayAt = (x, y) => { // lấy ô gần nhất
+    const far = (s) => Math.hypot(traySpot(s).x - x, traySpot(s).y - y);
+    const best = TRAY.reduce((a, b) => (far(b) < far(a) ? b : a));
+    return far(best) < hitR() ? best : undefined;
+};
+
+export function hitTest(nx, ny) {
+    return hasTree && !!trayAt(nx * W, ny * H);
+}
+
+function grab(x, y, entered) {
+    const spot = trayAt(x, y);
+    if (spot) held = { type: spot.type, color: colorOf(spot), x, y };
+    else if (entered) { // gắp lại món đã treo để dời chỗ
+        const i = decor.findIndex((o) => {
+            const p = onTree(o.t, o.theta);
+            return o.age >= FLY_TIME && p.z >= 0 && Math.hypot(p.x - x, p.y - y) < hitR() * 0.7;
+        });
+        if (i >= 0) held = { ...decor.splice(i, 1)[0], x, y };
+    }
+    if (held) queueCue('pickup');
+}
+
+function drop() {
+    const g = tree(), { type, color, x, y } = held;
+    held = null;
+    queueCue('drop');
+    if (trayAt(x, y)) return; // thả lại vào khay = gỡ
+    const raw = (y - g.top) / g.h, t = Math.min(0.97, Math.max(0.14, raw));
+    const radius = treeRadius(t, g);
+    // Thả gần cây là tự hít vào tán, thả quá xa thì bỏ
+    if (raw < 0.02 || raw > 1.1 || Math.abs(x - g.cx) > radius + 50 * g.u + 24) return;
+    const side = Math.min(0.95, Math.max(-0.95, (x - g.cx) / radius));
+    decor.push({ type, color, t, theta: Math.asin(side) - angle, age: FLY_TIME });
+    if (decor.length >= 5 && !hasTopStar) decorating = true; // đủ 5 món: thắp đèn + sao
+}
+
 // Rải đều đủ 360° theo góc vàng, mỗi món bay lên lệch nhịp
 function autoDecorate() {
-    if (!hasTree || decorating || decor.length) return;
-    decorating = true;
+    if (!hasTree || decorating || autoDone) return;
+    autoDone = decorating = true;
     const types = ['bauble', 'gift', 'stocking', 'candycane'];
     for (let i = 0; i < AUTO_DECOR; i++) {
         const type = pick(types);
@@ -229,6 +284,10 @@ export function update(dt, input = {}) {
         }
         tickLeft -= dt;
         if (tickLeft <= 0) { queueCue('gatherTick'); tickLeft = 0.14; }
+    } else if (gesture === 'PINCH' && hasTree) {
+        const x = input.pointer.x * W, y = input.pointer.y * H;
+        if (held) Object.assign(held, { x, y });
+        else grab(x, y, entered);
     } else if (gesture === 'THREE') {
         if (entered) autoDecorate();
     } else if (gesture === 'TWO') {
@@ -250,6 +309,12 @@ export function update(dt, input = {}) {
         lightT += dt;
         if (lightT >= LIGHT_TIME) hasLitTree = true;
     }
+    if (held && gesture !== 'PINCH') drop();
+    if (gesture === 'ZOOM') { // đưa tay lên = to, xuống = nhỏ
+        if (entered) { zoomFrom = zoomTo; zoomY = input.pointer.y; }
+        zoomTo = limitZoom(zoomFrom + (zoomY - input.pointer.y) * 2.2);
+    }
+    zoom += (zoomTo - zoom) * Math.min(1, dt * 10);
     updateDecor(dt);
     if (finaleT !== null) {
         finaleT += dt;
@@ -292,7 +357,7 @@ export function update(dt, input = {}) {
     }
 
     state = finaleT !== null ? 'FINALE'
-        : decorating ? 'DECORATE'
+        : held || decorating ? 'DECORATE'
             : gesture === 'FIST' ? 'GATHER'
                 : lightT !== null && !hasLitTree ? 'LIGHTING_UP'
                     : gesture === 'POINT' ? 'ROTATE'
@@ -1068,6 +1133,19 @@ function drawBackdrop(ctx, g) {
     }
 }
 
+function drawCabin(ctx, x, y, s) {
+    ctx.fillStyle = '#4a2418'; ctx.fillRect(x - 34 * s, y - 34 * s, 68 * s, 34 * s);
+    ctx.fillStyle = '#5c1d22'; ctx.fillRect(x + 14 * s, y - 62 * s, 9 * s, 20 * s);
+    poly(ctx, [[x - 44 * s, y - 32 * s], [x, y - 66 * s], [x + 44 * s, y - 32 * s]], '#eef4ff');
+    glow(ctx, x, y - 16 * s, 55 * s, '#ffd166', 0.35);
+    ctx.fillStyle = '#ffd166';
+    for (const dx of [-24, 10]) ctx.fillRect(x + dx * s, y - 26 * s, 13 * s, 13 * s);
+    for (let i = 0; i < 4; i++) { // khói
+        const k = (time * 0.25 + i / 4) % 1;
+        glow(ctx, x + 18 * s + Math.sin(k * 5) * 6 * s, y - 64 * s - k * 40 * s, (5 + k * 11) * s, '#cfd8ea', 0.35 * (1 - k));
+    }
+}
+
 export function render(ctx, width, height) {
     W = width;
     H = height;
@@ -1075,6 +1153,7 @@ export function render(ctx, width, height) {
     ctx.save();
 
     drawBackdrop(ctx, g);
+    if (W >= 640) drawCabin(ctx, W * 0.27, H * 0.8, Math.max(0.6, g.u / zoom));
     drawFinale(ctx, g, false);
 
     if (hasTree) {
@@ -1102,6 +1181,14 @@ export function render(ctx, width, height) {
         drawGroundReindeer(ctx, g.cx + g.half * 1.32, g.base + 26 * g.u, rs * 0.9 * Math.min(1.1, deerPop), -1, '#1b7f53', true);
         ctx.restore();
 
+        for (const [t, n] of [[0.42, 16], [0.66, 24], [0.87, 32]]) { // dây kim tuyến võng
+            for (let i = 0; i < n * 3; i++) {
+                const p = onTree(t + 0.035 * Math.abs(Math.sin(i * Math.PI / 6)), (i / (n * 3)) * Math.PI * 2);
+                if (p.z > 0.1) circle(ctx, p.x, p.y, (1.2 + p.z * 1.4) * g.u + 0.5, i % 2 ? '#f5c35b' : '#fff3dc');
+            }
+        }
+        [[-0.72, 1.1, 0], [-0.45, 0.8, 1], [0.5, 0.95, 2], [0.76, 0.75, 3]].forEach(([dx, k, c]) =>
+            ornament(ctx, { type: 'gift', color: PALETTES.gift[c % PALETTES.gift.length] }, g.cx + g.half * dx, g.base + 18 * g.u, r * 1.5 * k));
         for (const o of decor) {
             const p = onTree(o.t, o.theta);
             if (o.age >= FLY_TIME && p.z >= 0) ornament(ctx, o, p.x, p.y, r * (0.75 + 0.25 * p.z));
@@ -1157,6 +1244,20 @@ export function render(ctx, width, height) {
         ctx.restore();
     }
 
+    if (hasTree) { // khay đồ
+        for (const spot of TRAY) {
+            const p = traySpot(spot);
+            circle(ctx, p.x, p.y, hitR() * 0.85, 'rgba(34, 6, 13, 0.6)');
+            ctx.strokeStyle = '#f5c35b';
+            ctx.lineWidth = activeGesture === 'PINCH' ? 3 : 1.5;
+            ctx.stroke();
+            ornament(ctx, { type: spot.type, color: colorOf(spot) }, p.x, p.y, r * 1.15);
+        }
+    }
+    if (held) {
+        glow(ctx, held.x, held.y, r * 2.4, '#ffd166', 0.6);
+        ornament(ctx, held, held.x, held.y, r * 1.35);
+    }
     drawCursor(ctx, r);
 
     // Tuyết rơi thường & bão tuyết khi BURST

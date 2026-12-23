@@ -19,6 +19,8 @@ export const CONFIG = {
     burstCooldownMs: 1200,
     twoHoldMs: 500,        // ✌️ giữ lâu hơn để không nhầm lúc đang đổi từ 1 sang 3 ngón
     // Mọi ngưỡng đều là tỉ lệ so với palmSize, không dùng pixel.
+    pinchEnter: 0.35,      // 👌 cái chạm trỏ (theo palmSize)
+    pinchExit: 0.6,        // tách xa hơn mức này mới thả
     extendRatio: 1.15,     // dist(cổ tay, đầu ngón) / dist(cổ tay, khớp PIP)
     fistReach: 1.2,        // đầu ngón trỏ cách cổ tay dưới mức này mới xét nắm tay
     pointerSmoothing: 0.52, // 0 = đứng yên, 1 = không làm mượt
@@ -41,12 +43,17 @@ export function palmSize(lm) {
  * Phân loại một bàn tay (21 landmark, cùng đơn vị trên cả 3 trục).
  * FIST, POINT (trỏ), THREE (trỏ+giữa+áp út), TWO (trỏ+giữa), OPEN_PALM (xòe tay).
  */
-export function detectGesture(lm) {
+export function detectGesture(lm, wasPinching = false) {
     const size = lm && lm.length >= 21 ? palmSize(lm) : 0;
     if (!size) return 'NONE';
     const [index, middle, ring, pinky] = FINGERS.map(
         ([pip, tip]) => dist(lm[WRIST], lm[tip]) > dist(lm[WRIST], lm[pip]) * CONFIG.extendRatio
     );
+    // 👌 xét trước; giữa + áp út phải duỗi để không lẫn với nắm tay
+    const limit = wasPinching ? CONFIG.pinchExit : CONFIG.pinchEnter;
+    if (middle && ring && dist(lm[4], lm[INDEX_TIP]) / size < limit) return 'PINCH';
+    // 🤙 cái + út = zoom
+    if (!index && !middle && !ring && pinky && dist(lm[4], lm[5]) / size > 0.6) return 'ZOOM';
     if (!index && !middle && !ring && !pinky) {
         return dist(lm[WRIST], lm[INDEX_TIP]) / size < CONFIG.fistReach ? 'FIST' : 'NONE';
     }
@@ -65,16 +72,18 @@ export function createStabilizer({ debounceMs, burstCooldownMs } = CONFIG) {
     let candidate = 'NONE';
     let since = 0;
     let lastBurst = -Infinity;
+    let lastPinch = -Infinity;
 
     return function update(raw, now) {
+        if (stable === 'PINCH' || stable === 'ZOOM') lastPinch = now;
         if (raw !== candidate) {
             candidate = raw;
             since = now;
         }
-        if (candidate !== stable && now - since >= (candidate === 'TWO' ? CONFIG.twoHoldMs : debounceMs)) {
+        if (candidate !== stable && now - since >= (candidate === 'TWO' ? CONFIG.twoHoldMs : candidate === 'PINCH' ? 150 : debounceMs)) {
             if (candidate !== 'OPEN_PALM') {
                 stable = candidate;
-            } else if (now - lastBurst >= burstCooldownMs) {
+            } else if (now - lastBurst >= burstCooldownMs && now - lastPinch > 2500) {
                 stable = candidate;
                 lastBurst = now;
             } else {
@@ -87,6 +96,7 @@ export function createStabilizer({ debounceMs, burstCooldownMs } = CONFIG) {
 
 /** Điểm điều khiển theo cử chỉ (toạ độ ảnh gốc, chưa mirror). */
 function anchorPoint(lm, gesture) {
+    if (gesture === 'PINCH') return { x: (lm[4].x + lm[INDEX_TIP].x) / 2, y: (lm[4].y + lm[INDEX_TIP].y) / 2 };
     if (gesture === 'POINT') return lm[INDEX_TIP];
     return palmCenter(lm);
 }
@@ -102,6 +112,7 @@ export function createFrameProcessor({ framePadding = CONFIG.framePadding } = {}
     const stabilize = createStabilizer();
     let pointer = { x: 0.5, y: 0.5 };
     let prevPalmX = null;
+    let prevGesture = 'NONE';
 
     return function process(result, now, width = 1, height = 1) {
         const image = result?.landmarks?.[0];
@@ -110,10 +121,12 @@ export function createFrameProcessor({ framePadding = CONFIG.framePadding } = {}
         if (image) {
             const shape = result.worldLandmarks?.[0] ??
                 image.map((p) => ({ x: p.x * width, y: p.y * height, z: (p.z || 0) * width }));
-            raw = detectGesture(shape);
+            raw = detectGesture(shape, prevGesture === 'PINCH');
         }
 
         const gesture = stabilize(raw, now);
+
+        prevGesture = gesture;
 
         let dx = 0;
         let landmarks = null;
