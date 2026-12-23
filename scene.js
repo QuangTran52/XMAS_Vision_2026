@@ -150,6 +150,32 @@ function grab(x, y, entered) {
     if (held) queueCue('pickup');
 }
 
+// ---------- Cầm rồi đóng dấu (camera): chỉ cần vị trí tay, không cần cử chỉ ----------
+const HOLD = 0.6;             // giây giữ tay để cầm / treo
+let dwell = 0, anchor = null, armed = true, lost = 0;
+let lTime = 0;                // thời gian đang giữ chữ L
+
+function stamp(dt, x, y) {
+    lost = 0;
+    const spot = trayAt(x, y);
+    if (held) Object.assign(held, { x, y });
+    if (!spot) armed = true;  // phải rời ô khay rồi mới chọn / hủy tiếp
+    const g = tree(), t = (y - g.top) / g.h;
+    const onArea = held && t > 0.02 && t < 1.1 && Math.abs(x - g.cx) < treeRadius(Math.min(0.97, Math.max(0.14, t)), g) + 24;
+    if (!armed || !(spot || onArea)) { dwell = 0; anchor = null; return; }
+    if (!anchor || Math.hypot(x - anchor.x, y - anchor.y) > hitR() * 0.6) { anchor = { x, y }; dwell = 0; }
+    dwell += dt;
+    if (dwell < HOLD) return;
+    dwell = 0;
+    anchor = null;
+    if (held) { armed = !spot; drop(); } // trên khay = hủy, trên cây = treo
+    else {
+        held = { type: spot.type, color: colorOf(spot), x, y, stamped: true };
+        armed = false;
+        queueCue('pickup');
+    }
+}
+
 function drop() {
     const g = tree(), { type, color, x, y } = held;
     held = null;
@@ -293,7 +319,24 @@ export function update(dt, input = {}) {
     cooldown = Math.max(0, cooldown - dt);
     burstLeft = Math.max(0, burstLeft - dt);
 
-    if (gesture === 'FIST') {
+    // Giữ chữ L 1 giây: mở / đóng khay (mỗi lần giơ chỉ đổi một lần)
+    if (gesture === 'DECOR' && hasTree && !held) {
+        if (lTime < 1 && (lTime += dt) >= 1) { trayOn = !trayOn; armed = false; queueCue('pickup'); }
+    } else lTime = 0;
+
+    // Camera: dùng kiểu đóng dấu. Chuột/cảm ứng (showCursor = false) vẫn kéo thả như cũ.
+    const stamping = trayOn && hasTree && Boolean(input.showCursor) && conf >= 0.4 && gesture !== 'DECOR';
+    if (stamping) stamp(dt, px, py);
+    else {
+        dwell = 0;
+        anchor = null;
+        if (held?.stamped && (lost += dt) > 3) held = null; // mất tay quá lâu thì cất món đồ
+    }
+    if (!trayOn && held?.stamped) held = null;
+
+    if (held?.stamped || (stamping && dwell > 0)) {
+        // đang trang trí: khóa các cử chỉ khác để khỏi nhận nhầm
+    } else if (gesture === 'FIST') {
         hasGathered = true;
         for (let i = 0; i < 6; i++) {
             const a = rand(0, TAU), d = rand(80, 260) * tree().u;
@@ -326,7 +369,7 @@ export function update(dt, input = {}) {
         lightT += dt;
         if (lightT >= LIGHT_TIME) hasLitTree = true;
     }
-    if (held && gesture !== 'PINCH') drop();
+    if (held && !held.stamped && gesture !== 'PINCH') drop();
     if (gesture === 'ZOOM') { // đưa tay lên = to, xuống = nhỏ
         if (entered) { zoomFrom = zoomTo; zoomY = input.pointer.y; }
         zoomTo = limitZoom(zoomFrom + (zoomY - input.pointer.y) * 2.2);
@@ -1279,6 +1322,14 @@ export function render(ctx, width, height) {
         ornament(ctx, held, held.x, held.y, r * 1.35);
     }
     drawCursor(ctx, r);
+    const progress = lTime > 0 && lTime < 1 ? lTime : dwell / HOLD;
+    if (progress > 0) { // vòng tiến độ
+        ctx.strokeStyle = '#4ade80';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(pointer.x * W, pointer.y * H, hitR(), -Math.PI / 2, -Math.PI / 2 + TAU * progress);
+        ctx.stroke();
+    }
 
     // Tuyết rơi thường & bão tuyết khi BURST
     const activeFlakes = burstLeft ? SNOW_MAX : SNOW_BASE;

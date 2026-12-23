@@ -15,16 +15,16 @@ const MODEL_URL =
     'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
 export const CONFIG = {
-    pinch: true,           // nhận cử chỉ 👌 (main.js tắt khi không tự trang trí)
+    pinch: false,          // nhận cử chỉ 👌 (main.js tắt khi không tự trang trí)
     debounceMs: 250,
     burstCooldownMs: 1200,
     twoHoldMs: 500,        // ✌️ giữ lâu hơn để không nhầm lúc đang đổi từ 1 sang 3 ngón
     // Mọi ngưỡng đều là tỉ lệ so với palmSize, không dùng pixel.
     pinchEnter: 0.35,      // 👌 cái chạm trỏ (theo palmSize)
     pinchExit: 0.6,        // tách xa hơn mức này mới thả
-    extendRatio: 1.15,     // dist(cổ tay, đầu ngón) / dist(cổ tay, khớp PIP)
+    extendRatio: 1.1,      // dist(cổ tay, đầu ngón) / dist(cổ tay, khớp PIP)
     fistReach: 1.2,        // đầu ngón trỏ cách cổ tay dưới mức này mới xét nắm tay
-    pointerSmoothing: 0.52, // 0 = đứng yên, 1 = không làm mượt
+    pointerSmoothing: 0.2,  // mức làm mượt khi tay gần đứng yên; tay đi nhanh thì tự bớt mượt
     framePadding: 0.12,    // đệm mép cam 12% để kéo chạm mép canvas mà tay không bị out khung
 };
 
@@ -59,7 +59,8 @@ export function detectGesture(lm, wasPinching = false) {
     if (!index && !middle && !ring && !pinky) {
         return dist(lm[WRIST], lm[INDEX_TIP]) / size < CONFIG.fistReach ? 'FIST' : 'NONE';
     }
-    if (index && !middle && !ring && !pinky) return 'POINT';
+    // chữ L (cái + trỏ, gập 3 ngón còn lại) = mở/đóng khay trang trí
+    if (index && !middle && !ring && !pinky) return dist(lm[4], lm[5]) / size > 0.7 ? 'DECOR' : 'POINT';
     if (index && middle && ring && !pinky) return 'THREE';
     if (index && middle && !ring && !pinky) return 'TWO';
     if (index && middle && ring && pinky) return 'OPEN_PALM';
@@ -96,13 +97,6 @@ export function createStabilizer({ debounceMs, burstCooldownMs } = CONFIG) {
     };
 }
 
-/** Điểm điều khiển theo cử chỉ (toạ độ ảnh gốc, chưa mirror). */
-function anchorPoint(lm, gesture) {
-    if (gesture === 'PINCH') return { x: (lm[4].x + lm[INDEX_TIP].x) / 2, y: (lm[4].y + lm[INDEX_TIP].y) / 2 };
-    if (gesture === 'POINT') return lm[INDEX_TIP];
-    return palmCenter(lm);
-}
-
 function palmCenter(lm) {
     let x = 0, y = 0;
     for (const i of PALM_POINTS) { x += lm[i].x; y += lm[i].y; }
@@ -134,12 +128,13 @@ export function createFrameProcessor({ framePadding = CONFIG.framePadding } = {}
         let landmarks = null;
         let nearEdge = false;
         if (image) {
-            const target = anchorPoint(image, gesture);
+            const target = palmCenter(image); // một điểm neo duy nhất, không nhảy khi đổi cử chỉ
             const rawMirrorX = clamp01(1 - target.x);
             const rawY = clamp01(target.y);
             const tx = remapPad(rawMirrorX, framePadding);
             const ty = remapPad(rawY, framePadding);
-            const a = prevPalmX === null ? 1 : CONFIG.pointerSmoothing;
+            const move = Math.hypot(tx - pointer.x, ty - pointer.y);
+            const a = prevPalmX === null ? 1 : Math.min(0.85, CONFIG.pointerSmoothing + move * 6);
             pointer = { x: pointer.x + (tx - pointer.x) * a, y: pointer.y + (ty - pointer.y) * a };
 
             const palm = palmCenter(image);
@@ -176,9 +171,9 @@ async function createLandmarker() {
             baseOptions: { modelAssetPath: MODEL_URL, delegate },
             runningMode: 'VIDEO',
             numHands: 1,
-            minHandDetectionConfidence: 0.6,
-            minHandPresenceConfidence: 0.6,
-            minTrackingConfidence: 0.5,
+            minHandDetectionConfidence: 0.5,
+            minHandPresenceConfidence: 0.5,
+            minTrackingConfidence: 0.4,
         });
     try {
         return await create('GPU');

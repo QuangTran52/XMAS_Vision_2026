@@ -193,26 +193,6 @@ function drawCamOverlay(now) {
 // ---------- HUD & nút ----------
 $('#btnFinale').onclick = () => scene.triggerFinale();
 
-// Nút bật/tắt tự trang trí, nằm cạnh nút âm thanh
-let decorMode = false;
-const decorBtn = $('#btnAudio').cloneNode(false);
-decorBtn.id = 'btnDecor';
-decorBtn.textContent = '👌';
-const pinchChip = document.querySelector('[data-g="PINCH"]');
-function setDecorMode(on) {
-    decorMode = on;
-    scene.setTray?.(on);
-    if (vision) vision.CONFIG.pinch = on;
-    if (pinchChip) pinchChip.style.display = on ? '' : 'none';
-    decorBtn.title = on ? 'Tắt tự trang trí' : 'Bật tự trang trí';
-    decorBtn.setAttribute('aria-label', decorBtn.title);
-    decorBtn.setAttribute('aria-pressed', String(on));
-    decorBtn.style.opacity = on ? '1' : '0.5';
-}
-decorBtn.onclick = () => setDecorMode(!decorMode);
-$('#btnAudio').after(decorBtn);
-setDecorMode(false);
-
 let soundOn = false;
 $('#btnAudio').onclick = async (e) => {
     soundOn = !soundOn;
@@ -237,7 +217,7 @@ for (const chip of chips) {
 }
 
 if (MOCK) {
-    const keys = { 0: 'NONE', 1: 'FIST', 2: 'OPEN_PALM', 3: 'THREE', 4: 'TWO', 5: 'POINT', 6: 'PINCH', 7: 'ZOOM' };
+    const keys = { 0: 'NONE', 1: 'FIST', 2: 'OPEN_PALM', 3: 'THREE', 4: 'TWO', 5: 'POINT', 6: 'PINCH', 7: 'ZOOM', 8: 'DECOR' };
     addEventListener('keydown', (e) => { if (e.key in keys) mockGesture = keys[e.key]; });
 }
 
