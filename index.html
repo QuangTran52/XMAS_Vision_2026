@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Xmas Hand Magic</title>
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&family=Mountains+of+Christmas:wght@700&display=swap">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <canvas id="stage" aria-label="Cây thông Noel tương tác"></canvas>
+    <div class="lights" aria-hidden="true"></div>
+
+    <div id="camBox" hidden aria-label="Khung theo dõi tay">
+        <video id="video" autoplay muted playsinline></video>
+        <canvas id="camOverlay" aria-hidden="true"></canvas>
+        <span id="camState" class="cam-badge">Ngoài khung</span>
+    </div>
+
+    <section id="intro">
+        <h1>Merry Magic</h1>
+        <p>Vẫy tay trước camera để thắp sáng cây thông của bạn.</p>
+        <button id="btnStart" type="button">🎄 Khởi động</button>
+    </section>
+
+    <div class="tools">
+        <button id="btnMode" type="button" hidden>🖐️ Bấm tay</button>
+        <button id="btnSnap" type="button" aria-label="Chụp ảnh" title="Chụp ảnh" hidden>📸</button>
+        <button id="btnAudio" type="button" aria-label="Âm thanh" title="Âm thanh" aria-pressed="false">🔇</button>
+    </div>
+
+    <p id="status" role="status" hidden></p>
+
+    <div id="dock" hidden>
+        <div class="hud" role="group" aria-label="Cử chỉ">
+            <button type="button" data-g="FIST"><b>✊</b>Gom</button>
+            <button type="button" data-g="OPEN_PALM"><b>✋</b>Bung</button>
+            <button type="button" data-g="POINT"><b>☝️</b>Xoay</button>
+            <button type="button" data-g="THREE"><b>🎁</b>Trang trí</button>
+        </div>
+        <button id="btnFinale" type="button"><b>🎅</b>Finale</button>
+    </div>
+
+    <dialog id="preview">
+        <img id="shot" alt="Ảnh chụp cảnh Giáng sinh">
+        <label><input type="checkbox" id="withCam"> Ghép hình webcam</label>
+        <div class="row">
+            <a id="download" download="merry-christmas.png">Tải ảnh</a>
+            <button id="btnClose" type="button">Đóng</button>
+        </div>
+    </dialog>
+
+    <script type="module" src="main.js"></script>
+</body>
+
+</html>
