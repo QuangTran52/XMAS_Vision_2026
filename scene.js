@@ -36,7 +36,7 @@ let state = 'IDLE', prevGesture = 'NONE';
 let cooldown = 0, burstLeft = 0, tickLeft = 0;
 let angle = 0, wind = 0;
 let held = null;              // món đang gắp
-let autoDone = false;
+let falling = [];             // đồ đang rụng
 let decorating = false;       // đồ đang tự bay lên cây
 let starT = null;             // 0..1 sao bay lên đỉnh
 let lightT = null;            // 0..LIGHT_TIME quấn đèn quanh cây
@@ -163,8 +163,9 @@ function drop() {
 
 // Rải đều đủ 360° theo góc vàng, mỗi món bay lên lệch nhịp
 function autoDecorate() {
-    if (!hasTree || decorating || autoDone) return;
-    autoDone = decorating = true;
+    if (!hasTree || decorating) return;
+    if (decor.some((o) => o.auto)) { dropAuto(); return; } // giơ 3 ngón lần nữa = gỡ
+    decorating = true;
     const types = ['bauble', 'gift', 'stocking', 'candycane'];
     for (let i = 0; i < AUTO_DECOR; i++) {
         const type = pick(types);
@@ -176,9 +177,20 @@ function autoDecorate() {
             fromX: rand(0.05, 0.95),
             fromY: rand(1.05, 1.25),
             age: -i * 0.06,
+            auto: true,
         });
     }
     queueCue('pickup');
+}
+
+// Chỉ rụng đồ treo tự động, đồ tự tay gắn được giữ lại
+function dropAuto() {
+    for (const o of decor.filter((d) => d.auto)) {
+        const p = onTree(o.t, o.theta);
+        falling.push({ type: o.type, color: o.color, x: p.x, y: p.y, vx: rand(-90, 90), vy: rand(-220, -40) });
+    }
+    for (let i = decor.length - 1; i >= 0; i--) if (decor[i].auto) decor.splice(i, 1);
+    queueCue('drop');
 }
 
 const ease = (k) => 1 - (1 - k) ** 3;
@@ -195,6 +207,7 @@ function updateDecor(dt) {
     if (flying) return;
     if (lightT === null) { lightT = 0; queueCue('lightUp'); }
     if (!hasLitTree) return;
+    if (hasTopStar) { decorating = false; return; }
     starT = Math.min(1, (starT ?? 0) + dt / 1.2);
     if (starT === 1) { hasTopStar = true; decorating = false; queueCue('starTop'); }
 }
@@ -316,6 +329,8 @@ export function update(dt, input = {}) {
     }
     zoom += (zoomTo - zoom) * Math.min(1, dt * 10);
     updateDecor(dt);
+    for (const f of falling) { f.vy += 900 * dt; f.x += f.vx * dt; f.y += f.vy * dt; }
+    falling = falling.filter((f) => f.y < H + 60);
     if (finaleT !== null) {
         finaleT += dt;
         if (finaleT >= FINALE_TIME) { finaleT = null; greetingLeft = GREETING_TIME; }
@@ -1254,6 +1269,7 @@ export function render(ctx, width, height) {
             ornament(ctx, { type: spot.type, color: colorOf(spot) }, p.x, p.y, r * 1.15);
         }
     }
+    for (const f of falling) ornament(ctx, f, f.x, f.y, r);
     if (held) {
         glow(ctx, held.x, held.y, r * 2.4, '#ffd166', 0.6);
         ornament(ctx, held, held.x, held.y, r * 1.35);
