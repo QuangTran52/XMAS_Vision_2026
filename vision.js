@@ -2,8 +2,8 @@
  * vision.js — MediaPipe Hand Landmarker + nhận diện cử chỉ (XMAS HAND MAGIC)
  *
  * Contract:  initVision(videoEl, onFrame)
- * Payload:   { gesture, pointer: { x, y }, dx, confidence, landmarks?, inBounds? }
- *   gesture    'NONE' | 'FIST' | 'OPEN_PALM' | 'POINT' | 'THREE' | 'TWO' (đã debounce)
+ * Payload:   { gesture, pointer: { x, y }, dx, confidence, landmarks?, nearEdge? }
+ *   gesture    'NONE' | 'FIST' | 'OPEN_PALM' | 'POINT' | 'THREE' | 'TWO' | 'PINCH' | 'ZOOM' (đã debounce)
  *   pointer    0..1 theo vùng điều khiển thoải mái (x đã mirror)
  *   dx         độ dịch ngang của lòng bàn tay (đã mirror) so với frame camera trước
  *   confidence điểm handedness của MediaPipe, 0 khi không thấy tay
@@ -15,6 +15,7 @@ const MODEL_URL =
     'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
 export const CONFIG = {
+    pinch: true,           // nhận cử chỉ 👌 (main.js tắt khi không tự trang trí)
     debounceMs: 250,
     burstCooldownMs: 1200,
     twoHoldMs: 500,        // ✌️ giữ lâu hơn để không nhầm lúc đang đổi từ 1 sang 3 ngón
@@ -41,7 +42,8 @@ export function palmSize(lm) {
 
 /**
  * Phân loại một bàn tay (21 landmark, cùng đơn vị trên cả 3 trục).
- * FIST, POINT (trỏ), THREE (trỏ+giữa+áp út), TWO (trỏ+giữa), OPEN_PALM (xòe tay).
+ * FIST, POINT (trỏ), THREE (trỏ+giữa+áp út), TWO (trỏ+giữa), OPEN_PALM (xòe tay),
+ * PINCH (👌, chỉ khi CONFIG.pinch bật), ZOOM (🤙 cái+út).
  */
 export function detectGesture(lm, wasPinching = false) {
     const size = lm && lm.length >= 21 ? palmSize(lm) : 0;
@@ -51,7 +53,7 @@ export function detectGesture(lm, wasPinching = false) {
     );
     // 👌 xét trước; giữa + áp út phải duỗi để không lẫn với nắm tay
     const limit = wasPinching ? CONFIG.pinchExit : CONFIG.pinchEnter;
-    if (middle && ring && dist(lm[4], lm[INDEX_TIP]) / size < limit) return 'PINCH';
+    if (CONFIG.pinch && middle && ring && dist(lm[4], lm[INDEX_TIP]) / size < limit) return 'PINCH';
     // 🤙 cái + út = zoom
     if (!index && !middle && !ring && pinky && dist(lm[4], lm[5]) / size > 0.6) return 'ZOOM';
     if (!index && !middle && !ring && !pinky) {

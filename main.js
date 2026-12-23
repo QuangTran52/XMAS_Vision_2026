@@ -1,7 +1,7 @@
 // main.js: vòng lặp rAF, nối contract, khung camera PiP + skeleton, fallback chuột/touch, Snapshot, ?mock=1
-import * as scene from 'scene.js';
-import * as audio from 'audio.js';
-import { initVinyl } from 'vinyl.js';
+import * as scene from './scene.js';
+import * as audio from './audio.js';
+import { initVinyl } from './vinyl.js';
 initVinyl();
 
 const MOCK = new URLSearchParams(location.search).get('mock') === '1';
@@ -9,10 +9,17 @@ const $ = (s) => document.querySelector(s);
 const canvas = $('#stage'), ctx = canvas.getContext('2d'), video = $('#video');
 const camBox = $('#camBox'), camOverlay = $('#camOverlay'), camState = $('#camState');
 const octx = camOverlay?.getContext('2d');
-const statusEl = $('#status');
 const chips = [...document.querySelectorAll('.hud button')];
 const finaleBtn = $('#btnFinale');
-const setStatus = (t) => { statusEl.textContent = t; };
+// Dòng status chỉ dùng để báo lỗi camera, tự ẩn sau 5 giây
+const statusEl = $('#status');
+let statusTimer = 0;
+const setStatus = (t) => {
+    clearTimeout(statusTimer);
+    statusEl.textContent = t;
+    statusEl.hidden = !t;
+    if (t) statusTimer = setTimeout(() => setStatus(''), 5000);
+};
 
 const HAND_CONNECTIONS = [
     [0, 1], [1, 2], [2, 3], [3, 4],
@@ -186,6 +193,26 @@ function drawCamOverlay(now) {
 // ---------- HUD & nút ----------
 $('#btnFinale').onclick = () => scene.triggerFinale();
 
+// Nút bật/tắt tự trang trí, nằm cạnh nút âm thanh
+let decorMode = false;
+const decorBtn = $('#btnAudio').cloneNode(false);
+decorBtn.id = 'btnDecor';
+decorBtn.textContent = '👌';
+const pinchChip = document.querySelector('[data-g="PINCH"]');
+function setDecorMode(on) {
+    decorMode = on;
+    scene.setTray(on);
+    if (vision) vision.CONFIG.pinch = on;
+    if (pinchChip) pinchChip.style.display = on ? '' : 'none';
+    decorBtn.title = on ? 'Tắt tự trang trí' : 'Bật tự trang trí';
+    decorBtn.setAttribute('aria-label', decorBtn.title);
+    decorBtn.setAttribute('aria-pressed', String(on));
+    decorBtn.style.opacity = on ? '1' : '0.5';
+}
+decorBtn.onclick = () => setDecorMode(!decorMode);
+$('#btnAudio').after(decorBtn);
+setDecorMode(false);
+
 let soundOn = false;
 $('#btnAudio').onclick = async (e) => {
     soundOn = !soundOn;
@@ -194,19 +221,6 @@ $('#btnAudio').onclick = async (e) => {
     e.currentTarget.setAttribute('aria-pressed', String(soundOn));
 };
 
-const CAMERA_TIPS = {
-    FIST: '✊ Nắm tay để gom hạt thành quả cầu sáng.',
-    OPEN_PALM: '✋ Xoè 5 ngón để bung pháo hoa & bông tuyết.',
-    PINCH: '👌 Chạm ngón cái với trỏ trên món đồ ở khay, đưa lên cây rồi xòe tay để thả.',
-    THREE: '🎁 Giơ trỏ + giữa + áp út để đồ tự bay lên cây.',
-    TWO: '🎅 Giơ ✌️ (trỏ + giữa), giữ nửa giây để chạy Finale.',
-    POINT: '☝️ Chỉ ngón trỏ và đưa ngang để xoay cây & thổi gió.',
-};
-const MANUAL_TIPS = {
-    FIST: 'Giữ trên nền để gom hạt.',
-    OPEN_PALM: 'Giữ trên nền rồi thả để bung pháo hoa & tuyết.',
-    POINT: 'Kéo ngang trên nền để xoay & thổi gió.',
-};
 
 for (const chip of chips) {
     chip.onclick = () => {
@@ -217,14 +231,8 @@ for (const chip of chips) {
         }
         if (g === 'THREE') {
             if (scene.getStats().hasTree) decorUntil = performance.now() + 300;
-            else setStatus('Gom rồi bung để hiện cây trước đã nhé!');
             return;
         }
-        if (mode === 'camera') {
-            setStatus(CAMERA_TIPS[g]);
-            return;
-        }
-        setStatus(MANUAL_TIPS[g]);
     };
 }
 
@@ -261,7 +269,7 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-let last = performance.now(), shotRequested = false, shownGesture = '', treeWasReady = false;
+let last = performance.now(), shotRequested = false, shownGesture = '';
 function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
@@ -273,22 +281,10 @@ function frame(now) {
     drawCamOverlay(now);
     syncAudio(now);
 
-    const stats = scene.getStats();
-    statusEl.classList.toggle('quiet', Boolean(stats.isGreeting));
-    if (stats.hasTree && !treeWasReady) {
-        treeWasReady = true;
-        setStatus('🎄 Cây thông đã hiện! Giơ 3 ngón để trang trí.');
-    }
-
     if (input.gesture !== shownGesture) {
         shownGesture = input.gesture;
         chips.forEach((c) => c.classList.toggle('active', c.dataset.g === shownGesture));
         finaleBtn.classList.toggle('active', shownGesture === 'TWO');
-        if (mode === 'camera' && visionAt) {
-            setStatus(shownGesture === 'NONE' && !stats.hasTree
-                ? '✊ Nắm tay tụ lực rồi ✋ xoè tay bung để hiện cây thông!'
-                : GESTURE_TEXT[shownGesture]);
-        }
     }
     if (shotRequested) { shotRequested = false; takeSnapshot(); }
     requestAnimationFrame(frame);
@@ -337,10 +333,7 @@ withCam.onchange = compose;
 $('#btnClose').onclick = () => dialog.close();
 
 // ---------- Khởi động & chế độ ----------
-const GESTURE_TEXT = {
-    NONE: 'Đưa tay vào khung hình', FIST: '✊ Đang gom', OPEN_PALM: '✋ Bung!',
-    ZOOM: '🤙 Đang zoom: đưa tay lên/xuống', PINCH: '👌 Đang gắn đồ', THREE: '🎁 Đang trang trí', TWO: '🎅 Finale!', POINT: '☝️ Đang xoay',
-};
+
 const FAIL_TEXT = {
     denied: 'Bạn đã từ chối camera — đang dùng bấm tay.',
     'no-camera': 'Không tìm thấy camera — đang dùng bấm tay.',
@@ -362,6 +355,7 @@ function stopCamera() {
 function setMode(next) {
     if (next === 'manual') stopCamera();
     mode = next;
+    setStatus('');
     const isCam = mode === 'camera';
     if (camBox) camBox.hidden = !isCam;
     document.body?.classList?.toggle('has-cam', isCam);
@@ -370,14 +364,7 @@ function setMode(next) {
     $('#btnMode').textContent = isCam ? '🖐️ Bấm tay' : '📷 Camera';
     shownGesture = '';
     chips.forEach((c) => c.classList.remove('active'));
-    if (!isCam) {
-        const hasTree = scene.getStats().hasTree;
-        setStatus(MOCK
-            ? (hasTree ? 'Mock: phím 1–5 hoặc bấm icon, 0 để dừng.' : 'Mock: phím 1 (✊ tụ lực) rồi 2 (✋ bung) để hiện cây thông!')
-            : (hasTree ? 'Giữ để gom, thả để bung, kéo ngang để xoay.' : 'Giữ chuột/chạm để tụ lực rồi thả để bung ra cây thông!'));
-    } else {
-        startCamera();
-    }
+    if (isCam) startCamera();
 }
 
 function cameraFailed(reason, err) {
@@ -387,15 +374,13 @@ function cameraFailed(reason, err) {
 }
 
 async function startCamera() {
-    if (visionSession) return setStatus('Đưa tay vào khung hình');
+    if (visionSession) return;
     if (!vision?.initVision || !navigator.mediaDevices?.getUserMedia) {
         return cameraFailed('unsupported');
     }
     const seq = ++camSeq;
-    setStatus('Đang mở camera…');
     const res = await vision.initVision(video, (data) => {
         if (seq !== camSeq || mode !== 'camera') return;
-        if (!visionAt) setStatus(scene.getStats().hasTree ? 'Camera đã bật. Đưa tay vào khung hình.' : 'Camera đã bật — ✊ tụ lực rồi ✋ bung để hiện cây thông!');
         pendingDx += data.dx || 0;
         visionData = data;
         visionAt = performance.now();
@@ -417,7 +402,7 @@ async function startCamera() {
 
 $('#btnStart').onclick = () => {
     $('#intro').hidden = true;
-    $('#status').hidden = $('#btnSnap').hidden = false;
+    $('#btnSnap').hidden = false;
     setMode(MOCK ? 'manual' : 'camera');
 };
 $('#btnMode').onclick = () => setMode(mode === 'manual' ? 'camera' : 'manual');

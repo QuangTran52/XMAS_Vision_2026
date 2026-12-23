@@ -36,6 +36,9 @@ let state = 'IDLE', prevGesture = 'NONE';
 let cooldown = 0, burstLeft = 0, tickLeft = 0;
 let angle = 0, wind = 0;
 let held = null;              // món đang gắp
+let trayOn = false;           // chế độ tự trang trí, mặc định tắt
+
+export function setTray(on) { trayOn = on; }
 let falling = [];             // đồ đang rụng
 let decorating = false;       // đồ đang tự bay lên cây
 let starT = null;             // 0..1 sao bay lên đỉnh
@@ -131,7 +134,7 @@ const trayAt = (x, y) => { // lấy ô gần nhất
 };
 
 export function hitTest(nx, ny) {
-    return hasTree && !!trayAt(nx * W, ny * H);
+    return trayOn && hasTree && !!trayAt(nx * W, ny * H);
 }
 
 function grab(x, y, entered) {
@@ -163,8 +166,9 @@ function drop() {
 
 // Rải đều đủ 360° theo góc vàng, mỗi món bay lên lệch nhịp
 function autoDecorate() {
-    if (!hasTree || decorating) return;
-    if (decor.some((o) => o.auto)) { dropAuto(); return; } // giơ 3 ngón lần nữa = gỡ
+    if (!hasTree) return;
+    if (decor.some((o) => o.auto)) { dropAuto(); return; } // giơ 3 ngón lần nữa = gỡ, kể cả khi đồ còn đang bay
+    if (decorating) return;
     decorating = true;
     const types = ['bauble', 'gift', 'stocking', 'candycane'];
     for (let i = 0; i < AUTO_DECOR; i++) {
@@ -297,7 +301,7 @@ export function update(dt, input = {}) {
         }
         tickLeft -= dt;
         if (tickLeft <= 0) { queueCue('gatherTick'); tickLeft = 0.14; }
-    } else if (gesture === 'PINCH' && hasTree) {
+    } else if (gesture === 'PINCH' && hasTree && trayOn) {
         const x = input.pointer.x * W, y = input.pointer.y * H;
         if (held) Object.assign(held, { x, y });
         else grab(x, y, entered);
@@ -1259,7 +1263,7 @@ export function render(ctx, width, height) {
         ctx.restore();
     }
 
-    if (hasTree) { // khay đồ
+    if (hasTree && trayOn) { // khay đồ
         for (const spot of TRAY) {
             const p = traySpot(spot);
             circle(ctx, p.x, p.y, hitR() * 0.85, 'rgba(34, 6, 13, 0.6)');
