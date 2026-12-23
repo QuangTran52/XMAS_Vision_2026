@@ -1,6 +1,8 @@
 // main.js: vòng lặp rAF, nối contract, khung camera PiP + skeleton, fallback chuột/touch, Snapshot, ?mock=1
 import * as scene from './scene.js';
 import * as audio from './audio.js';
+import { initVinyl } from './vinyl.js';
+initVinyl();
 
 const MOCK = new URLSearchParams(location.search).get('mock') === '1';
 const $ = (s) => document.querySelector(s);
