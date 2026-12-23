@@ -325,7 +325,7 @@ export function update(dt, input = {}) {
     } else lTime = 0;
 
     // Camera: dùng kiểu đóng dấu. Chuột/cảm ứng (showCursor = false) vẫn kéo thả như cũ.
-    const stamping = trayOn && hasTree && Boolean(input.showCursor) && conf >= 0.4 && gesture !== 'DECOR';
+    const stamping = trayOn && hasTree && Boolean(input.showCursor) && conf >= 0.4 && gesture !== 'DECOR' && gesture !== 'POINT';
     if (stamping) stamp(dt, px, py);
     else {
         dwell = 0;
@@ -334,8 +334,14 @@ export function update(dt, input = {}) {
     }
     if (!trayOn && held?.stamped) held = null;
 
-    if (held?.stamped || (stamping && dwell > 0)) {
-        // đang trang trí: khóa các cử chỉ khác để khỏi nhận nhầm
+    // Pha treo đồ: chỉ hiểu ☝️ xoay cây (và chữ L để thoát), mọi cử chỉ khác bị bỏ qua
+    const decorPhase = (trayOn && hasTree && Boolean(input.showCursor)) || Boolean(held?.stamped);
+    if (decorPhase) {
+        if (gesture === 'POINT') {
+            const dx = input.dx || 0;
+            angle += dx * 6;
+            wind = Math.max(-0.5, Math.min(0.5, wind + dx * 4));
+        }
     } else if (gesture === 'FIST') {
         hasGathered = true;
         for (let i = 0; i < 6; i++) {
@@ -370,7 +376,7 @@ export function update(dt, input = {}) {
         if (lightT >= LIGHT_TIME) hasLitTree = true;
     }
     if (held && !held.stamped && gesture !== 'PINCH') drop();
-    if (gesture === 'ZOOM') { // đưa tay lên = to, xuống = nhỏ
+    if (gesture === 'ZOOM' && !decorPhase) { // đưa tay lên = to, xuống = nhỏ
         if (entered) { zoomFrom = zoomTo; zoomY = input.pointer.y; }
         zoomTo = limitZoom(zoomFrom + (zoomY - input.pointer.y) * 2.2);
     }
