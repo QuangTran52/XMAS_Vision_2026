@@ -201,7 +201,7 @@ decorBtn.textContent = '👌';
 const pinchChip = document.querySelector('[data-g="PINCH"]');
 function setDecorMode(on) {
     decorMode = on;
-    scene.setTray(on);
+    scene.setTray?.(on);
     if (vision) vision.CONFIG.pinch = on;
     if (pinchChip) pinchChip.style.display = on ? '' : 'none';
     decorBtn.title = on ? 'Tắt tự trang trí' : 'Bật tự trang trí';
