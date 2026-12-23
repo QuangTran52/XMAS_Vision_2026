@@ -1,5 +1,5 @@
 // vinyl.js - Đĩa than bật/tắt nhạc nền + thanh âm lượng. Tự chèn DOM và CSS.
-import { setEnabled, setMusic, setMusicVolume, getMusicVolume, isMusicPlaying } from 'audio.js';
+import { setEnabled, setMusic, setMusicVolume, getMusicVolume, isMusicPlaying } from './audio.js';
 
 const CSS = `
 .vinyl { position: fixed; z-index: 20; display: grid; justify-items: center; gap: 8px;
