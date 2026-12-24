@@ -29,6 +29,7 @@
     <div class="tools">
         <button id="btnMode" type="button" hidden>🖐️ Bấm tay</button>
         <button id="btnSnap" type="button" aria-label="Chụp ảnh" title="Chụp ảnh" hidden>📸</button>
+        <button id="btnHelp" type="button" aria-label="Hướng dẫn cách chơi" title="Cách chơi">?</button>
         <button id="btnAudio" type="button" aria-label="Âm thanh" title="Âm thanh" aria-pressed="false">🔇</button>
     </div>
 
@@ -44,6 +45,26 @@
         </div>
         <button id="btnFinale" type="button"><b>🎅</b>Finale</button>
     </div>
+
+    <dialog id="help" aria-labelledby="helpTitle">
+        <h2 id="helpTitle">🎄 Cách chơi</h2>
+        <ul>
+            <li><b>✊</b><span><strong>Nắm tay:</strong> gom hạt</span></li>
+            <li><b>✋</b><span><strong>Xòe tay:</strong> bung pháo hoa. Gom rồi bung lần đầu để hiện cây</span></li>
+            <li><b>☝️</b><span><strong>Ngón trỏ đưa ngang:</strong> xoay cây</span></li>
+            <li><b>🤙</b><span><strong>Cái + út, đưa lên / xuống:</strong> phóng to / thu nhỏ</span></li>
+            <li><b>👆</b><span><strong>Chữ L (cái + trỏ), giữ 1 giây:</strong> mở / đóng khay trang trí</span></li>
+            <li><b>🎁</b><span><strong>3 ngón (trỏ, giữa, áp út):</strong> tự treo đồ, giơ lần nữa để gỡ</span></li>
+            <li><b>✌️</b><span><strong>2 ngón, giữ nửa giây:</strong> Finale</span></li>
+        </ul>
+        <h3>Treo đồ bằng tay</h3>
+        <p>Mở khay, giữ tay trên một món khoảng nửa giây để cầm. Đưa lên cây, giữ yên để treo. Muốn bỏ thì giữ trên
+            khay.</p>
+        <p>Lúc đang treo đồ chỉ dùng được ☝️ xoay cây và chữ L để thoát.</p>
+        <h3>Chuột / cảm ứng</h3>
+        <p>Giữ rồi thả: gom và bung. Kéo ngang nền: xoay. Kéo món từ khay lên cây. Lăn chuột hoặc chụm 2 ngón: zoom.</p>
+        <form method="dialog" class="row"><button>Đã hiểu</button></form>
+    </dialog>
 
     <dialog id="preview">
         <img id="shot" alt="Ảnh chụp cảnh Giáng sinh">

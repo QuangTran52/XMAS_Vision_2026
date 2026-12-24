@@ -43,6 +43,7 @@ let press = null;            // chuột/ngón đang giữ
 let releaseUntil = 0;        // thời gian phát OPEN_PALM sau khi thả
 let lastBurst = -Infinity;
 let decorUntil = 0;          // nút Trang trí phát THREE trong chốc lát
+let trayUntil = 0;           // nút Treo đồ giả lập giữ chữ L
 let mockGesture = 'NONE';
 let prevX = 0.5;
 let mode = 'idle';           // idle | camera | manual
@@ -53,12 +54,13 @@ function fallbackGesture(now) {
         return press.mode || 'NONE';
     }
     if (now < decorUntil) return 'THREE';
+    if (now < trayUntil) return 'DECOR';
     return now < releaseUntil ? 'OPEN_PALM' : 'NONE';
 }
 
 function readInput(now) {
     let gesture = 'NONE', dx = 0, confidence = 0, showCursor = false;
-    const userActive = Boolean(press || now < decorUntil || now < releaseUntil);
+    const userActive = Boolean(press || now < trayUntil || now < decorUntil || now < releaseUntil);
 
     if (mode === 'camera' && !userActive && visionData && now - visionAt < 500) {
         confidence = visionData.confidence ?? 0;
@@ -97,7 +99,7 @@ canvas.addEventListener('pointerdown', (e) => {
     prevX = pointer.x;
     const onItem = scene.hitTest?.(pointer.x, pointer.y);
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), mode: onItem ? 'PINCH' : null };
-    releaseUntil = decorUntil = 0;
+    releaseUntil = decorUntil = trayUntil = 0;
 });
 
 canvas.addEventListener('pointermove', (e) => {
@@ -209,6 +211,10 @@ for (const chip of chips) {
             mockGesture = mockGesture === g ? 'NONE' : g;
             return;
         }
+        if (g === 'DECOR') {
+            if (scene.getStats().hasTree) trayUntil = performance.now() + 1150;
+            return;
+        }
         if (g === 'THREE') {
             if (scene.getStats().hasTree) decorUntil = performance.now() + 300;
             return;
@@ -311,6 +317,9 @@ function compose() {
 $('#btnSnap').onclick = () => { shotRequested = true; };
 withCam.onchange = compose;
 $('#btnClose').onclick = () => dialog.close();
+
+// ---------- Hướng dẫn ----------
+$('#btnHelp').onclick = () => $('#help').showModal();
 
 // ---------- Khởi động & chế độ ----------
 

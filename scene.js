@@ -20,6 +20,10 @@ const PALETTES = {
     gift: [['#d62f3f', '#ffd166'], ['#1b7f53', '#ff758f'], ['#2b6cb0', '#f5c35b'], ['#9b5de5', '#fff3dc'], ['#e07a5f', '#f4f1de']],
     stocking: [['#d62f3f', '#ffd166'], ['#1b7f53', '#ff4d6d'], ['#2b6cb0', '#fff3dc'], ['#9b5de5', '#ffd166']],
     candycane: [['#ffffff', '#e63946'], ['#ffffff', '#1b998b'], ['#fff3dc', '#d97706']],
+    bell: ['#f5c35b', '#ff7b00', '#e63946', '#4cc9f0'],
+    snowflake: ['#ffffff', '#bde0fe', '#90e0ef', '#e0aaff'],
+    gingerbread: ['#c67c3b', '#a9602c', '#d8964f'],
+    wreath: ['#1b7f53', '#2d9d62', '#146b45'],
     star: ['#ffd166'],
 };
 const TREE_TIERS = [
@@ -118,15 +122,15 @@ function onTree(t, theta) {
 
 // ---------- Tự gắn đồ (👌) ----------
 // Hai khay giống hệt nhau ở hai bên, sát cây: tay nào lấy bên đó, khỏi với chéo
-const TRAY = [0, 1].flatMap((right) => ['bauble', 'gift', 'stocking', 'candycane']
-    .map((type, i) => ({ type, right, i, y: 0.40 + i * 0.105 })));
+const TYPES = ['bauble', 'gift', 'stocking', 'candycane', 'bell', 'snowflake', 'gingerbread', 'wreath'];
+const TRAY = TYPES.map((type, n) => ({ type, right: n >= 4, y: 0.40 + (n % 4) * 0.105, color: null }));
 const hitR = () => Math.max(26, Math.min(H * 0.062, W * 0.09));
 const traySpot = (s) => {
     const g = tree();
     const x = Math.min(W * 0.32, Math.max(W * 0.13, g.cx - g.half - hitR() * 1.5));
     return { x: s.right ? W - x : x, y: s.y * H };
 };
-const colorOf = (s) => PALETTES[s.type][s.i % PALETTES[s.type].length];
+const colorOf = (s) => (s.color ??= pick(PALETTES[s.type])); // màu ngẫu nhiên cho từng ô
 const trayAt = (x, y) => { // lấy ô gần nhất
     const far = (s) => Math.hypot(traySpot(s).x - x, traySpot(s).y - y);
     const best = TRAY.reduce((a, b) => (far(b) < far(a) ? b : a));
@@ -139,7 +143,7 @@ export function hitTest(nx, ny) {
 
 function grab(x, y, entered) {
     const spot = trayAt(x, y);
-    if (spot) held = { type: spot.type, color: colorOf(spot), x, y };
+    if (spot) { held = { type: spot.type, color: colorOf(spot), x, y }; spot.color = null; }
     else if (entered) { // gắp lại món đã treo để dời chỗ
         const i = decor.findIndex((o) => {
             const p = onTree(o.t, o.theta);
@@ -171,6 +175,7 @@ function stamp(dt, x, y) {
     if (held) { armed = !spot; drop(); } // trên khay = hủy, trên cây = treo
     else {
         held = { type: spot.type, color: colorOf(spot), x, y, stamped: true };
+        spot.color = null;
         armed = false;
         queueCue('pickup');
     }
@@ -196,9 +201,8 @@ function autoDecorate() {
     if (decor.some((o) => o.auto)) { dropAuto(); return; } // giơ 3 ngón lần nữa = gỡ, kể cả khi đồ còn đang bay
     if (decorating) return;
     decorating = true;
-    const types = ['bauble', 'gift', 'stocking', 'candycane'];
     for (let i = 0; i < AUTO_DECOR; i++) {
-        const type = pick(types);
+        const type = pick(TYPES);
         decor.push({
             type,
             color: pick(PALETTES[type]),
@@ -321,7 +325,7 @@ export function update(dt, input = {}) {
 
     // Giữ chữ L 1 giây: mở / đóng khay (mỗi lần giơ chỉ đổi một lần)
     if (gesture === 'DECOR' && hasTree && !held) {
-        if (lTime < 1 && (lTime += dt) >= 1) { trayOn = !trayOn; armed = false; queueCue('pickup'); }
+        if (lTime < 1 && (lTime += dt) >= 1) { trayOn = !trayOn; armed = false; TRAY.forEach((t) => { t.color = null; }); queueCue('pickup'); }
     } else lTime = 0;
 
     // Camera: dùng kiểu đóng dấu. Chuột/cảm ứng (showCursor = false) vẫn kéo thả như cũ.
@@ -602,6 +606,50 @@ function ornament(ctx, o, x, y, r) {
         ctx.lineTo(-r * 0.3, -r * 0.42);
         ctx.arc(r * 0.14, -r * 0.42, r * 0.44, Math.PI, -0.4, false);
         ctx.stroke();
+    } else if (o.type === 'bell') {
+        ctx.fillStyle = o.color;
+        ctx.beginPath();
+        ctx.moveTo(x - r, y + r * 0.6);
+        ctx.quadraticCurveTo(x - r * 0.6, y + r * 0.3, x - r * 0.6, y - r * 0.3);
+        ctx.arc(x, y - r * 0.3, r * 0.6, Math.PI, 0);
+        ctx.quadraticCurveTo(x + r * 0.6, y + r * 0.3, x + r, y + r * 0.6);
+        ctx.fill();
+        circle(ctx, x, y + r * 0.8, r * 0.22, '#fff3dc');
+        circle(ctx, x - r * 0.25, y - r * 0.4, r * 0.15, 'rgba(255,255,255,0.7)');
+        circle(ctx, x, y - r, r * 0.18, '#d62f3f');
+    } else if (o.type === 'snowflake') {
+        ctx.translate(x, y);
+        ctx.strokeStyle = o.color;
+        ctx.lineWidth = Math.max(1.5, r * 0.16);
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 6; i++) {
+            ctx.rotate(TAU / 6);
+            ctx.beginPath();
+            ctx.moveTo(0, 0); ctx.lineTo(0, -r * 1.15);
+            ctx.moveTo(-r * 0.3, -r * 0.95); ctx.lineTo(0, -r * 0.65); ctx.lineTo(r * 0.3, -r * 0.95);
+            ctx.stroke();
+        }
+    } else if (o.type === 'gingerbread') {
+        ctx.strokeStyle = o.color;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = r * 0.45;
+        ctx.beginPath();
+        ctx.moveTo(x - r * 0.9, y - r * 0.05); ctx.lineTo(x + r * 0.9, y - r * 0.05);
+        ctx.moveTo(x - r * 0.55, y + r); ctx.lineTo(x, y); ctx.lineTo(x + r * 0.55, y + r);
+        ctx.stroke();
+        circle(ctx, x, y + r * 0.05, r * 0.42, o.color);
+        circle(ctx, x, y - r * 0.6, r * 0.46, o.color);
+        for (const dx of [-0.17, 0.17]) circle(ctx, x + r * dx, y - r * 0.68, r * 0.08, '#2b1208');
+        circle(ctx, x, y - r * 0.02, r * 0.11, '#fff3dc');
+        circle(ctx, x, y + r * 0.3, r * 0.11, '#e63946');
+    } else if (o.type === 'wreath') {
+        for (let i = 0; i < 12; i++) {
+            const a = (i / 12) * TAU;
+            circle(ctx, x + Math.cos(a) * r * 0.72, y + Math.sin(a) * r * 0.72, r * 0.34, o.color);
+            if (i % 3 === 0) circle(ctx, x + Math.cos(a) * r * 0.72, y + Math.sin(a) * r * 0.72, r * 0.13, '#ffd166');
+        }
+        poly(ctx, [[x, y - r * 0.72], [x - r * 0.55, y - r], [x - r * 0.5, y - r * 0.45]], '#e63946');
+        poly(ctx, [[x, y - r * 0.72], [x + r * 0.55, y - r], [x + r * 0.5, y - r * 0.45]], '#e63946');
     } else {
         // Quả châu 3D cầu bóng + chóp vàng kim loại
         const col = Array.isArray(o.color) ? o.color[0] : o.color;

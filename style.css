@@ -179,7 +179,8 @@ button:focus-visible,
 }
 
 #btnAudio,
-#btnSnap {
+#btnSnap,
+#btnHelp {
     width: 44px;
     padding: 0;
     font-size: 19px;
@@ -307,4 +308,40 @@ dialog .row {
 
 #download {
     background: var(--red);
+}
+
+#help {
+    width: min(92vw, 460px);
+    overflow-y: auto;
+}
+
+#help h2,
+#help h3 {
+    color: var(--gold);
+    margin-bottom: 8px;
+}
+
+#help h3 {
+    margin-top: 14px;
+    font-size: 15px;
+}
+
+#help ul {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+}
+
+#help li {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+#help li b {
+    font-size: 22px;
+    width: 32px;
+    text-align: center;
+    flex: none;
 }
