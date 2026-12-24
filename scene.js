@@ -138,6 +138,49 @@ const trayAt = (x, y) => { // lấy ô gần nhất
     return far(best) < hitR() ? best : undefined;
 };
 
+// ---------- Lá thư bí mật dưới gốc cây ----------
+let letterHold = 0, letterArmed = true, letterRequest = false;
+const letterSpot = (g = tree()) => ({ x: g.cx + g.half * 0.72, y: g.base + 38 * g.u, w: Math.max(34, 44 * g.u) });
+function onLetter(x, y) {
+    const l = letterSpot();
+    return hasTree && !trayOn && Math.hypot(x - l.x, y - l.y) < Math.max(26, l.w * 0.8);
+}
+export function hitLetter(nx, ny) { return onLetter(nx * W, ny * H); }
+/** true đúng một lần sau khi giữ tay (camera) trên lá thư đủ 1 giây */
+export function consumeLetter() {
+    const wanted = letterRequest;
+    letterRequest = false;
+    return wanted;
+}
+
+function drawLetter(ctx) {
+    const { x, y, w } = letterSpot(), h = w * 0.66;
+    const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 420);
+    ctx.save();
+    ctx.translate(x, y);
+    const aura = ctx.createRadialGradient(0, 0, 0, 0, 0, w * 1.25);
+    aura.addColorStop(0, `rgba(255, 214, 102, ${0.45 + 0.4 * pulse})`);
+    aura.addColorStop(1, 'rgba(255, 214, 102, 0)');
+    ctx.fillStyle = aura;
+    ctx.fillRect(-w * 1.25, -w * 1.25, w * 2.5, w * 2.5);
+    ctx.rotate(-0.12);
+    ctx.fillStyle = '#fff3dc';
+    ctx.strokeStyle = '#b8862f';
+    ctx.lineWidth = 2;
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.strokeRect(-w / 2, -h / 2, w, h);
+    ctx.beginPath();
+    ctx.moveTo(-w / 2, -h / 2);
+    ctx.lineTo(0, h * 0.1);
+    ctx.lineTo(w / 2, -h / 2);
+    ctx.stroke();
+    ctx.fillStyle = '#d62f3f'; // con dấu sáp
+    ctx.beginPath();
+    ctx.arc(0, h * 0.1, w * 0.11, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+}
+
 export function hitTest(nx, ny) {
     return trayOn && hasTree && !!trayAt(nx * W, ny * H);
 }
@@ -323,6 +366,14 @@ export function update(dt, input = {}) {
     const entered = gesture !== prevGesture;
     cooldown = Math.max(0, cooldown - dt);
     burstLeft = Math.max(0, burstLeft - dt);
+
+    // Camera: giữ tay trên lá thư 1 giây để mở, phải rời ra mới mở lại được
+    if (input.showCursor && conf >= 0.4 && !held && onLetter(px, py)) {
+        if (letterArmed && (letterHold += dt) >= 1) { letterRequest = true; letterArmed = false; letterHold = 0; }
+    } else {
+        letterHold = 0;
+        if (conf >= 0.4) letterArmed = true;
+    }
 
     // Giữ chữ L 1 giây: mở / đóng khay (mỗi lần giơ chỉ đổi một lần)
     if (gesture === 'DECOR' && hasTree && !held) {
@@ -1328,6 +1379,7 @@ export function render(ctx, width, height) {
         [[-0.72, 1.1, 0], [-0.45, 0.8, 1], [0.5, 0.95, 2], [0.76, 0.75, 3]].forEach(([dx, k, c]) =>
             ornament(ctx, { type: 'gift', color: PALETTES.gift[c % PALETTES.gift.length] }, g.cx + g.half * dx, g.base + 18 * g.u, r * 1.5 * k));
         drawSignature(ctx, g, r);
+        drawLetter(ctx);
         for (const o of decor) {
             const p = onTree(o.t, o.theta);
             if (o.age >= FLY_TIME && p.z >= 0) ornament(ctx, o, p.x, p.y, r * (0.75 + 0.25 * p.z));
@@ -1399,7 +1451,7 @@ export function render(ctx, width, height) {
         ornament(ctx, held, held.x, held.y, r * 1.35);
     }
     drawCursor(ctx, r);
-    const progress = lTime > 0 && lTime < 1 ? lTime : dwell / HOLD;
+    const progress = letterHold || (lTime > 0 && lTime < 1 ? lTime : dwell / HOLD);
     if (progress > 0) { // vòng tiến độ
         ctx.strokeStyle = '#4ade80';
         ctx.lineWidth = 5;
@@ -1443,12 +1495,6 @@ export function render(ctx, width, height) {
         ctx.strokeText('Merry Christmas', W / 2, H * 0.09);
         ctx.fillStyle = '#ffe8a3';
         ctx.fillText('Merry Christmas', W / 2, H * 0.09);
-        const size = Math.max(18, Math.min(W * 0.045, 34));
-        ctx.font = `italic ${size}px Georgia, serif`;
-        ctx.lineWidth = 5;
-        const wish = `from ${AUTHOR}`, y = H * 0.09 + Math.min(W * 0.1, 84) * 0.55 + size * 0.6;
-        ctx.strokeText(wish, W / 2, y);
-        ctx.fillText(wish, W / 2, y);
     }
     ctx.restore();
 }

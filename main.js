@@ -97,6 +97,7 @@ canvas.addEventListener('pointerdown', (e) => {
     canvas.setPointerCapture(e.pointerId);
     movePointer(e);
     prevX = pointer.x;
+    if (scene.hitLetter(pointer.x, pointer.y)) { $('#secret').showModal(); return; }
     const onItem = scene.hitTest?.(pointer.x, pointer.y);
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), mode: onItem ? 'PINCH' : null };
     releaseUntil = decorUntil = trayUntil = 0;
@@ -261,6 +262,7 @@ function frame(now) {
     last = now;
     const input = readInput(now);
     scene.update(dt, input);
+    if (scene.consumeLetter() && !$('#secret').open) $('#secret').showModal();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     scene.render(ctx, W, H);
@@ -317,14 +319,6 @@ function compose() {
 $('#btnSnap').onclick = () => { shotRequested = true; };
 withCam.onchange = compose;
 $('#btnClose').onclick = () => dialog.close();
-
-// ---------- Trứng phục sinh: bấm 5 lần liên tiếp vào chữ Merry Magic ----------
-let taps = 0, tapTimer = 0;
-$('#intro h1').addEventListener('click', () => {
-    clearTimeout(tapTimer);
-    tapTimer = setTimeout(() => { taps = 0; }, 1500);
-    if (++taps >= 5) { taps = 0; $('#secret').showModal(); }
-});
 
 // ---------- Hướng dẫn ----------
 $('#btnHelp').onclick = () => $('#help').showModal();
