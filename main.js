@@ -318,6 +318,14 @@ $('#btnSnap').onclick = () => { shotRequested = true; };
 withCam.onchange = compose;
 $('#btnClose').onclick = () => dialog.close();
 
+// ---------- Trứng phục sinh: bấm 5 lần liên tiếp vào chữ Merry Magic ----------
+let taps = 0, tapTimer = 0;
+$('#intro h1').addEventListener('click', () => {
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(() => { taps = 0; }, 1500);
+    if (++taps >= 5) { taps = 0; $('#secret').showModal(); }
+});
+
 // ---------- Hướng dẫn ----------
 $('#btnHelp').onclick = () => $('#help').showModal();
 

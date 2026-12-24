@@ -6,6 +6,7 @@ const REDUCED = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.mat
 const MAX_PARTICLES = SMALL ? 320 : 680;
 const SNOW_BASE = REDUCED ? 45 : (SMALL ? 90 : 150);
 const SNOW_MAX = REDUCED ? 90 : (SMALL ? 220 : 380);
+const AUTHOR = 'Quang Tran';
 const AUTO_DECOR = 36;
 const FLY_TIME = 0.9;
 const BURST_COOLDOWN = 1.2;
@@ -1262,6 +1263,27 @@ function drawCabin(ctx, x, y, s) {
     }
 }
 
+// Hộp quà dưới gốc kèm thiệp ghi tên tác giả
+function drawSignature(ctx, g, r) {
+    const x = g.cx - g.half * 0.18, y = g.base + 16 * g.u;
+    ornament(ctx, { type: 'gift', color: ['#d62f3f', '#ffd166'] }, x, y, r * 1.9);
+    ctx.save();
+    ctx.translate(x + r * 3.6, y + r * 0.8);
+    ctx.rotate(-0.08);
+    ctx.font = `bold ${Math.max(11, r * 1.1)}px Georgia, serif`;
+    const w = ctx.measureText(AUTHOR).width + 16, h = Math.max(20, r * 2);
+    ctx.fillStyle = '#fff3dc';
+    ctx.strokeStyle = '#f5c35b';
+    ctx.lineWidth = 2;
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.strokeRect(-w / 2, -h / 2, w, h);
+    ctx.fillStyle = '#8c1c2b';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(AUTHOR, 0, 1);
+    ctx.restore();
+}
+
 export function render(ctx, width, height) {
     W = width;
     H = height;
@@ -1305,6 +1327,7 @@ export function render(ctx, width, height) {
         }
         [[-0.72, 1.1, 0], [-0.45, 0.8, 1], [0.5, 0.95, 2], [0.76, 0.75, 3]].forEach(([dx, k, c]) =>
             ornament(ctx, { type: 'gift', color: PALETTES.gift[c % PALETTES.gift.length] }, g.cx + g.half * dx, g.base + 18 * g.u, r * 1.5 * k));
+        drawSignature(ctx, g, r);
         for (const o of decor) {
             const p = onTree(o.t, o.theta);
             if (o.age >= FLY_TIME && p.z >= 0) ornament(ctx, o, p.x, p.y, r * (0.75 + 0.25 * p.z));
@@ -1420,6 +1443,12 @@ export function render(ctx, width, height) {
         ctx.strokeText('Merry Christmas', W / 2, H * 0.09);
         ctx.fillStyle = '#ffe8a3';
         ctx.fillText('Merry Christmas', W / 2, H * 0.09);
+        const size = Math.max(18, Math.min(W * 0.045, 34));
+        ctx.font = `italic ${size}px Georgia, serif`;
+        ctx.lineWidth = 5;
+        const wish = `from ${AUTHOR}`, y = H * 0.09 + Math.min(W * 0.1, 84) * 0.55 + size * 0.6;
+        ctx.strokeText(wish, W / 2, y);
+        ctx.fillText(wish, W / 2, y);
     }
     ctx.restore();
 }

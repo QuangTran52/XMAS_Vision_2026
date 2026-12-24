@@ -345,3 +345,17 @@ dialog .row {
     text-align: center;
     flex: none;
 }
+
+#secret {
+    width: min(92vw, 420px);
+    text-align: center;
+}
+
+#secret h2 {
+    color: var(--gold);
+    margin-bottom: 10px;
+}
+
+#secret .row {
+    justify-content: center;
+}
