@@ -6,7 +6,7 @@ const REDUCED = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.mat
 const MAX_PARTICLES = SMALL ? 320 : 680;
 const SNOW_BASE = REDUCED ? 45 : (SMALL ? 90 : 150);
 const SNOW_MAX = REDUCED ? 90 : (SMALL ? 220 : 380);
-const AUTHOR = 'Quang Tran';
+const GIFT_TAG = 'XMAS';
 const AUTO_DECOR = 36;
 const FLY_TIME = 0.9;
 const BURST_COOLDOWN = 1.2;
@@ -1314,7 +1314,7 @@ function drawCabin(ctx, x, y, s) {
     }
 }
 
-// Hộp quà dưới gốc kèm thiệp ghi tên tác giả
+// Hộp quà dưới gốc kèm thiệp XMAS
 function drawSignature(ctx, g, r) {
     const x = g.cx - g.half * 0.18, y = g.base + 16 * g.u;
     ornament(ctx, { type: 'gift', color: ['#d62f3f', '#ffd166'] }, x, y, r * 1.9);
@@ -1322,7 +1322,7 @@ function drawSignature(ctx, g, r) {
     ctx.translate(x + r * 3.6, y + r * 0.8);
     ctx.rotate(-0.08);
     ctx.font = `bold ${Math.max(11, r * 1.1)}px Georgia, serif`;
-    const w = ctx.measureText(AUTHOR).width + 16, h = Math.max(20, r * 2);
+    const w = ctx.measureText(GIFT_TAG).width + 16, h = Math.max(20, r * 2);
     ctx.fillStyle = '#fff3dc';
     ctx.strokeStyle = '#f5c35b';
     ctx.lineWidth = 2;
@@ -1331,7 +1331,7 @@ function drawSignature(ctx, g, r) {
     ctx.fillStyle = '#8c1c2b';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(AUTHOR, 0, 1);
+    ctx.fillText(GIFT_TAG, 0, 1);
     ctx.restore();
 }
 
